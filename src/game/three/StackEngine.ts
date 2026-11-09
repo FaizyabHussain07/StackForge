@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RunRecord, GameTheme, ReplayStep } from '../../types/game';
-import { THEMES, getThemeTowerColor } from '../themes';
+import { THEMES, getThemeTowerColor, getThemeTexture } from '../themes';
 import { sound } from '../../services/audio';
 
 export interface DropFeedback {
@@ -201,6 +201,39 @@ export class StackEngine {
   public setTheme(theme: GameTheme) {
     this.theme = theme;
     const conf = THEMES[theme];
+    const newTexture = getThemeTexture(theme);
+
+    // Update existing tower blocks with the new theme texture & PBR settings
+    this.tower.forEach((block) => {
+      const mat = block.mesh.material as THREE.MeshStandardMaterial;
+      if (mat) {
+        mat.map = newTexture;
+        if (theme === 'dollar') {
+          mat.color.setHex(0xffffff);
+          mat.roughness = 0.35;
+          mat.metalness = 0.25;
+          mat.emissive.setHex(0x064e3b);
+          mat.emissiveIntensity = 0.15;
+        } else {
+          mat.roughness = 0.2;
+          mat.metalness = 0.8;
+          mat.emissiveIntensity = 0.25;
+        }
+        mat.needsUpdate = true;
+      }
+    });
+
+    if (this.activeBlock) {
+      const mat = this.activeBlock.mesh.material as THREE.MeshStandardMaterial;
+      if (mat) {
+        mat.map = newTexture;
+        if (theme === 'dollar') {
+          mat.color.setHex(0xffffff);
+          mat.emissive.setHex(0x064e3b);
+        }
+        mat.needsUpdate = true;
+      }
+    }
 
     if (this.scene) {
       this.scene.background = new THREE.Color(conf.bgHex);
@@ -222,6 +255,8 @@ export class StackEngine {
       mat.color.setHex(conf.conduitColor);
       mat.emissive.setHex(conf.conduitEmissive);
     }
+
+    sound.playThemeSwitch(theme);
   }
 
   private setupLighting() {
@@ -864,12 +899,16 @@ export class StackEngine {
   }
 
   private createBlockMaterial(color: THREE.Color, isDebris: boolean = false): THREE.MeshStandardMaterial {
+    const tex = getThemeTexture(this.theme);
+    const isDollar = this.theme === 'dollar';
+
     return new THREE.MeshStandardMaterial({
-      color: color,
-      roughness: 0.2,
-      metalness: 0.8,
-      emissive: color,
-      emissiveIntensity: 0.25,
+      color: isDollar ? 0xffffff : color,
+      map: tex,
+      roughness: isDollar ? 0.35 : 0.25,
+      metalness: isDollar ? 0.25 : 0.75,
+      emissive: isDollar ? 0x064e3b : color,
+      emissiveIntensity: isDollar ? 0.15 : 0.3,
       transparent: isDebris,
       opacity: 1.0,
     });

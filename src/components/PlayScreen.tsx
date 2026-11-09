@@ -20,6 +20,8 @@ import {
   Palette,
   CloudUpload,
   AlertTriangle,
+  Music,
+  Volume2,
 } from 'lucide-react';
 
 interface PlayScreenProps {
@@ -59,6 +61,8 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({
   const [isNewRecord, setIsNewRecord] = useState<boolean>(false);
   const [isSavingToFirestore, setIsSavingToFirestore] = useState<boolean>(false);
   const [showThemePicker, setShowThemePicker] = useState<boolean>(false);
+  const [showAudioQuick, setShowAudioQuick] = useState<boolean>(false);
+  const [quickAudioState, setQuickAudioState] = useState(sound.getSettings());
 
   // Initialize Three.js engine once
   useEffect(() => {
@@ -133,6 +137,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({
   const handleDrop = useCallback(() => {
     if (gameState === 'idle') {
       sound.playClick();
+      sound.startBgm();
       setGameState('playing');
       engineRef.current?.start();
       return;
@@ -175,6 +180,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({
 
   const handleStartGame = () => {
     sound.playClick();
+    sound.startBgm();
     setCurrentHeight(0);
     setCurrentScore(0);
     setCombo(0);
@@ -185,6 +191,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({
 
   const handleRestart = () => {
     sound.playClick();
+    sound.startBgm();
     setCurrentHeight(0);
     setCurrentScore(0);
     setCombo(0);
@@ -350,6 +357,94 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Quick Audio Mixer Toggle */}
+        <div className="relative">
+          <button
+            data-nav="btn-quick-audio"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowAudioQuick(!showAudioQuick);
+              setQuickAudioState(sound.getSettings());
+            }}
+            title="Adjust Arcade Music & Sound Effects"
+            className="flex h-9 w-9 items-center justify-center border-2 border-orange-500/80 bg-slate-900/90 text-amber-300 shadow-hard hover:border-amber-400 transition-colors"
+          >
+            <Music className="h-4 w-4" />
+          </button>
+
+          {showAudioQuick && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="panel-notched absolute top-full right-0 mt-2 w-64 border-2 border-orange-500 bg-slate-900 p-3 shadow-hard-amber z-30 space-y-3"
+            >
+              <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                <span className="font-mono text-[10px] font-bold text-orange-400 uppercase">
+                  Arcade Audio Mixer
+                </span>
+                <span className="font-mono text-[9px] text-slate-400">126 BPM BGM</span>
+              </div>
+
+              {/* Music BGM */}
+              <div>
+                <div className="flex items-center justify-between text-xs font-mono mb-1">
+                  <span className="text-amber-300 font-bold">Arcade Music</span>
+                  <button
+                    onClick={() => {
+                      const next = !quickAudioState.musicEnabled;
+                      sound.setMusicEnabled(next);
+                      if (next) sound.startBgm();
+                      setQuickAudioState(sound.getSettings());
+                    }}
+                    className={`border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                      quickAudioState.musicEnabled
+                        ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300'
+                        : 'border-slate-700 bg-slate-800 text-slate-500'
+                    }`}
+                  >
+                    {quickAudioState.musicEnabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={quickAudioState.musicVolume}
+                  onChange={(e) => {
+                    const v = parseFloat(e.target.value);
+                    sound.setMusicVolume(v);
+                    setQuickAudioState(sound.getSettings());
+                  }}
+                  className="w-full accent-amber-400 cursor-pointer"
+                />
+              </div>
+
+              {/* SFX */}
+              <div>
+                <div className="flex items-center justify-between text-xs font-mono mb-1">
+                  <span className="text-orange-300 font-bold">Sound Effects</span>
+                  <span className="text-[10px] text-slate-400">
+                    {Math.round(quickAudioState.sfxVolume * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={quickAudioState.sfxVolume}
+                  onChange={(e) => {
+                    const v = parseFloat(e.target.value);
+                    sound.setSfxVolume(v);
+                    setQuickAudioState(sound.getSettings());
+                  }}
+                  className="w-full accent-orange-400 cursor-pointer"
+                />
               </div>
             </div>
           )}

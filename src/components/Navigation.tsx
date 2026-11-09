@@ -41,9 +41,9 @@ export const Navigation: React.FC<NavigationProps> = ({
                 STACKFORGE
               </span>
               {isFirestoreConnected && (
-                <span className="flex items-center gap-1 border border-orange-500/50 bg-orange-950/70 px-1.5 py-0.5 font-mono text-[9px] font-bold text-orange-300 uppercase shadow-hard">
-                  <span className="h-1.5 w-1.5 rounded-full bg-orange-400 inline-block animate-ping" />
-                  FIRESTORE LIVE
+                <span className="flex items-center gap-1.5 border border-emerald-500/60 bg-emerald-950/80 px-2 py-0.5 font-mono text-[9px] font-bold text-emerald-300 uppercase shadow-hard">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 inline-block animate-ping" />
+                  GLOBAL ARENA • LIVE
                 </span>
               )}
             </div>
@@ -132,13 +132,13 @@ export const Navigation: React.FC<NavigationProps> = ({
               {profile.displayName}
             </span>
             {profile.isGuest ? (
-              <span className="rounded bg-orange-500/30 px-1 py-0.5 text-[9px] font-bold text-orange-400 uppercase">
-                Guest
+              <span className="rounded bg-orange-500/30 px-1.5 py-0.5 text-[9px] font-bold text-orange-400 uppercase">
+                CADET
               </span>
             ) : (
-              <span className="flex items-center gap-0.5 rounded bg-amber-500/30 px-1 py-0.5 text-[9px] font-bold text-amber-300 uppercase">
+              <span className="flex items-center gap-1 rounded bg-amber-500/30 px-1.5 py-0.5 text-[9px] font-bold text-amber-300 uppercase">
                 <ShieldCheck className="h-3 w-3" />
-                Google
+                CHAMPION
               </span>
             )}
           </button>

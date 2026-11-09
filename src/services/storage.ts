@@ -117,7 +117,14 @@ export function loadAudioSettings(): AudioSettings {
   try {
     const raw = localStorage.getItem(AUDIO_KEY);
     if (raw) {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return {
+        soundEnabled: parsed.soundEnabled ?? true,
+        musicEnabled: parsed.musicEnabled ?? true,
+        sfxVolume: parsed.sfxVolume ?? 0.85,
+        musicVolume: parsed.musicVolume ?? 0.75,
+        volume: parsed.volume ?? 0.85,
+      };
     }
   } catch (e) {
     console.error('Failed to load audio settings:', e);
@@ -125,7 +132,9 @@ export function loadAudioSettings(): AudioSettings {
   return {
     soundEnabled: true,
     musicEnabled: true,
-    volume: 0.8,
+    sfxVolume: 0.85,
+    musicVolume: 0.75,
+    volume: 0.85,
   };
 }
 

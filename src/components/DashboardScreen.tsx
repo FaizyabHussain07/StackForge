@@ -100,12 +100,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   </h1>
                   {profile.isGuest ? (
                     <span className="rounded bg-orange-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-orange-400 uppercase">
-                      Guest
+                      Cadet
                     </span>
                   ) : (
                     <span className="flex items-center gap-1 rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300 uppercase">
                       <ShieldCheck className="h-3 w-3" />
-                      Google Verified
+                      Champion Verified
                     </span>
                   )}
                 </div>
@@ -144,7 +144,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   onClick={onOpenAuth}
                   className="btn-skew border-2 border-amber-500/60 bg-amber-950/40 px-4 py-2.5 font-display text-xs font-bold tracking-wider text-amber-300 shadow-hard hover:bg-amber-900/40 uppercase"
                 >
-                  <div>Connect Google</div>
+                  <div>Connect Cloud Save</div>
                 </button>
               )}
               <button
@@ -264,10 +264,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             <div>
               <h2 className="font-display text-2xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-outline-sm flex items-center gap-2">
                 <Trophy className="h-6 w-6 text-amber-400" />
-                <span>LIVE FORGE LEADERBOARD</span>
+                <span>GLOBAL FORGE LEADERBOARD</span>
               </h2>
               <p className="font-mono text-xs text-slate-400">
-                Real-time Firebase Firestore database ranking of all active architects
+                Official global championship standings of all active architects
               </p>
             </div>
 
@@ -413,10 +413,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             <div className="border-2 border-dashed border-orange-800/80 p-8 text-center bg-slate-900/50">
               <Flame className="mx-auto h-10 w-10 text-orange-400 mb-2" />
               <h3 className="font-display text-lg font-bold text-white">
-                NO SCORES RECORDED IN FIRESTORE YET
+                NO GLOBAL SCORES RECORDED YET
               </h3>
               <p className="mt-1 font-mono text-xs text-slate-400 max-w-md mx-auto">
-                Be the very first player to stack a tower! Your score will instantly be immortalized
+                Be the very first player to stack a tower! Your run will instantly be recorded
                 as #1 Champion on the live global leaderboard.
               </p>
               <button
@@ -503,12 +503,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           )}
         </div>
 
-        {/* SECTION: REAL FIRESTORE RECENT RUNS */}
+        {/* SECTION: REAL RECENT RUNS */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-black tracking-wider text-white text-outline-sm flex items-center gap-2">
               <History className="h-5 w-5 text-orange-400" />
-              <span>YOUR FIRESTORE RUNS HISTORY</span>
+              <span>YOUR CAREER RUN RECORDINGS</span>
             </h2>
             <span className="font-mono text-xs text-orange-300/80">
               {playerRuns.length} Sessions Logged

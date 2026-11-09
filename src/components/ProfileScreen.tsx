@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PlayerProfile, PlayerStats, AudioSettings } from '../types/game';
-import { DEFAULT_AVATARS, saveAudioSettings, loadAudioSettings } from '../services/storage';
+import { DEFAULT_AVATARS, saveAudioSettings, loadAudioSettings, saveProfile } from '../services/storage';
 import { updateUserProfileInFirestore } from '../services/firestoreService';
 import { sound } from '../services/audio';
 import {
@@ -50,17 +50,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       lastActive: Date.now(),
     };
 
+    saveProfile(updated);
+    onProfileUpdated(updated);
+    setSavedNotice(true);
+
     try {
       await updateUserProfileInFirestore(updated);
-      onProfileUpdated(updated);
-      setSavedNotice(true);
+    } catch (err) {
+      console.warn('Could not update profile in cloud immediately:', err);
+    } finally {
+      setIsSaving(false);
       setTimeout(() => {
         setSavedNotice(false);
       }, 2500);
-    } catch (err) {
-      console.error('Failed to update profile:', err);
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -75,10 +77,43 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     sound.setMuted(!updated.soundEnabled);
   };
 
+  const handleToggleMusic = () => {
+    sound.playClick();
+    const updated = {
+      ...audioSettings,
+      musicEnabled: !audioSettings.musicEnabled,
+    };
+    setAudioSettings(updated);
+    saveAudioSettings(updated);
+    sound.setMusicEnabled(updated.musicEnabled);
+  };
+
+  const handleMusicVolumeChange = (newVol: number) => {
+    const updated = {
+      ...audioSettings,
+      musicVolume: newVol,
+    };
+    setAudioSettings(updated);
+    saveAudioSettings(updated);
+    sound.setMusicVolume(newVol);
+  };
+
+  const handleSfxVolumeChange = (newVol: number) => {
+    const updated = {
+      ...audioSettings,
+      sfxVolume: newVol,
+    };
+    setAudioSettings(updated);
+    saveAudioSettings(updated);
+    sound.setSfxVolume(newVol);
+  };
+
   const handleVolumeChange = (newVol: number) => {
     const updated = {
       ...audioSettings,
       volume: newVol,
+      sfxVolume: newVol,
+      musicVolume: newVol,
     };
     setAudioSettings(updated);
     saveAudioSettings(updated);
@@ -96,7 +131,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <span>ARCHITECT PROFILE & SETTINGS</span>
             </h1>
             <p className="font-mono text-xs text-orange-200/60 mt-1">
-              Configure your Firebase cloud identity and live leaderboard presence
+              Configure your architect persona, arena audio resonance, and global leaderboard presence
             </p>
           </div>
 
@@ -112,7 +147,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           >
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4" />
-              <span>{profile.isGuest ? 'Sign In With Google' : 'Google Account Active'}</span>
+              <span>{profile.isGuest ? 'Connect Cloud Save' : 'Cloud Account Active'}</span>
             </div>
           </button>
         </div>
@@ -121,7 +156,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         {savedNotice && (
           <div className="border-2 border-emerald-400 bg-emerald-950/90 p-3.5 shadow-hard flex items-center gap-2 text-emerald-300 font-mono text-xs font-bold animate-in fade-in duration-200">
             <Check className="h-4 w-4" />
-            <span>Profile and Leaderboard successfully updated in Firebase Firestore!</span>
+            <span>Profile and Global Leaderboard rank updated live!</span>
           </div>
         )}
 
@@ -199,18 +234,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </div>
         </form>
 
-        {/* SECTION 2: Firebase Account & Cloud Sync */}
+        {/* SECTION 2: Cloud Profile & Record Security */}
         <div className="panel-notched border-2 border-orange-950 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-display text-lg font-black text-white uppercase flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-amber-400" />
-                <span>Firebase Authentication & Cloud State</span>
+                <span>ARCHITECT VAULT & CLOUD SAVE</span>
               </h2>
               <p className="font-mono text-xs text-slate-400 mt-0.5">
                 {profile.isGuest
-                  ? 'Playing under an anonymous Firebase Auth session'
-                  : `Signed in as ${profile.email || 'Google User'}`}
+                  ? 'Active in Cadet Mode (Local save & real-time global leaderboard)'
+                  : `Authenticated as ${profile.email || 'Cloud User'}`}
               </p>
             </div>
             <span
@@ -220,14 +255,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   : 'border-amber-400/60 bg-amber-950/30 text-amber-300'
               }`}
             >
-              {profile.isGuest ? 'Anonymous UID' : 'Google Verified'}
+              {profile.isGuest ? 'CADET' : 'VERIFIED CHAMPION'}
             </span>
           </div>
 
           <div className="border border-orange-950 bg-slate-950/70 p-4 font-mono text-xs text-orange-200/80 leading-relaxed">
-            All records, best scores, and tower heights are stored directly in your cloud Firestore
-            database. Signed-in Google accounts carry their progress across multiple devices and
-            receive the verified badge on the leaderboard.
+            Your records, highest floors, and leaderboard accomplishments are tracked in real-time. Link your Google account to back up your achievements across any device and earn the verified champion insignia.
           </div>
 
           <div>
@@ -236,27 +269,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               onClick={onOpenAuth}
               className="btn-skew border-2 border-amber-400 bg-amber-400 px-5 py-2 font-display text-xs font-bold text-slate-950 shadow-hard-amber hover:bg-amber-300 uppercase"
             >
-              <div>{profile.isGuest ? 'Authenticate with Google' : 'Manage Account / Switch Mode'}</div>
+              <div>{profile.isGuest ? 'Connect Google Cloud Save' : 'Manage Account / Switch Mode'}</div>
             </button>
           </div>
         </div>
 
-        {/* SECTION 3: Audio & SFX Configuration */}
-        <div className="panel-notched border-2 border-orange-950 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-5">
-          <h2 className="font-display text-lg font-black text-white uppercase flex items-center gap-2">
-            <Volume2 className="h-5 w-5 text-amber-400" />
-            <span>Sound & Resonance</span>
-          </h2>
-
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        {/* SECTION 3: Audio Synthesizer & Arcade Mixer */}
+        <div className="panel-notched border-2 border-orange-950 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <div>
-              <div className="font-mono text-sm font-bold text-white">Synthesized Audio FX</div>
-              <div className="font-mono text-xs text-slate-400">
-                Chimes, slicing effects, and combo resonance
-              </div>
+              <h2 className="font-display text-lg font-black text-white uppercase flex items-center gap-2">
+                <Volume2 className="h-5 w-5 text-amber-400" />
+                <span>ARCADE SOUND & MUSIC MIXER</span>
+              </h2>
+              <p className="font-mono text-xs text-slate-400 mt-0.5">
+                126 BPM electronic sequencer BGM and procedural Web Audio SFX
+              </p>
             </div>
+
             <button
-              data-nav="btn-profile-toggle-sound"
+              data-nav="btn-profile-master-mute"
               onClick={handleToggleSound}
               className={`border-2 px-3.5 py-1.5 font-mono text-xs font-bold uppercase transition-all ${
                 audioSettings.soundEnabled
@@ -264,27 +296,98 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   : 'border-slate-700 bg-slate-800 text-slate-500'
               }`}
             >
-              {audioSettings.soundEnabled ? 'Enabled' : 'Muted'}
+              {audioSettings.soundEnabled ? 'Master: ON' : 'Master: MUTED'}
             </button>
           </div>
 
-          <div>
-            <div className="flex justify-between font-mono text-xs text-slate-300 mb-2">
-              <span>Master Volume</span>
-              <span className="font-bold text-amber-400">
-                {Math.round(audioSettings.volume * 100)}%
-              </span>
+          {/* 1. Background Arcade Music */}
+          <div className="space-y-2 border border-slate-800/80 bg-slate-950/60 p-3.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="font-mono text-xs font-bold text-amber-300 uppercase">
+                  Background Arcade Music (126 BPM)
+                </div>
+                <div className="font-mono text-[11px] text-slate-400">
+                  Driving synth bassline, electro claps, and chord stabs
+                </div>
+              </div>
+              <button
+                data-nav="btn-toggle-music"
+                onClick={handleToggleMusic}
+                className={`border px-2.5 py-1 font-mono text-[11px] font-bold uppercase transition-all ${
+                  audioSettings.musicEnabled
+                    ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300'
+                    : 'border-slate-700 bg-slate-800 text-slate-500'
+                }`}
+              >
+                {audioSettings.musicEnabled ? 'Playing' : 'Disabled'}
+              </button>
             </div>
-            <input
-              data-nav="slider-volume"
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={audioSettings.volume}
-              onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-              className="w-full accent-amber-400 cursor-pointer"
-            />
+            <div className="pt-2">
+              <div className="flex justify-between font-mono text-[10px] text-slate-400 mb-1">
+                <span>Music Volume</span>
+                <span className="font-bold text-amber-300">
+                  {Math.round((audioSettings.musicVolume ?? 0.75) * 100)}%
+                </span>
+              </div>
+              <input
+                data-nav="slider-music-volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={audioSettings.musicVolume ?? 0.75}
+                onChange={(e) => handleMusicVolumeChange(parseFloat(e.target.value))}
+                className="w-full accent-amber-400 cursor-pointer"
+              />
+            </div>
+          </div>
+
+          {/* 2. Procedural Sound Effects (SFX) */}
+          <div className="space-y-2 border border-slate-800/80 bg-slate-950/60 p-3.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="font-mono text-xs font-bold text-orange-300 uppercase">
+                  Procedural Sound Effects (SFX)
+                </div>
+                <div className="font-mono text-[11px] text-slate-400">
+                  Perfect bell chimes, blade slices, combo surges, crash & theme SFX
+                </div>
+              </div>
+              <button
+                data-nav="btn-toggle-sfx"
+                onClick={() => {
+                  sound.playClick();
+                  const nextSfx = !(audioSettings.sfxVolume > 0);
+                  handleSfxVolumeChange(nextSfx ? 0.85 : 0);
+                }}
+                className={`border px-2.5 py-1 font-mono text-[11px] font-bold uppercase transition-all ${
+                  (audioSettings.sfxVolume ?? 0.85) > 0
+                    ? 'border-orange-500 bg-orange-950/60 text-orange-300'
+                    : 'border-slate-700 bg-slate-800 text-slate-500'
+                }`}
+              >
+                {(audioSettings.sfxVolume ?? 0.85) > 0 ? 'Active' : 'Muted'}
+              </button>
+            </div>
+            <div className="pt-2">
+              <div className="flex justify-between font-mono text-[10px] text-slate-400 mb-1">
+                <span>SFX Volume</span>
+                <span className="font-bold text-orange-300">
+                  {Math.round((audioSettings.sfxVolume ?? 0.85) * 100)}%
+                </span>
+              </div>
+              <input
+                data-nav="slider-sfx-volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={audioSettings.sfxVolume ?? 0.85}
+                onChange={(e) => handleSfxVolumeChange(parseFloat(e.target.value))}
+                className="w-full accent-orange-400 cursor-pointer"
+              />
+            </div>
           </div>
         </div>
 

@@ -4,7 +4,8 @@ import { auth, googleProvider } from '../services/firebase';
 import { signInWithPopup, signOut } from 'firebase/auth';
 import { getOrCreateUserProfile, updateUserProfileInFirestore } from '../services/firestoreService';
 import { sound } from '../services/audio';
-import { ShieldCheck, X, Flame, CheckCircle2, ArrowRight, User } from 'lucide-react';
+import { saveProfile } from '../services/storage';
+import { ShieldCheck, X, Flame, CheckCircle2, ArrowRight, User, Check } from 'lucide-react';
 
 interface FirebaseAuthModalProps {
   isOpen: boolean;
@@ -21,9 +22,33 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
 }) => {
   const [customName, setCustomName] = useState(profile.displayName);
   const [isLoading, setIsLoading] = useState(false);
+  const [nameSavedNotice, setNameSavedNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen) return null;
+
+  const handleUpdateName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    sound.playClick();
+    const trimmed = customName.trim() || 'ForgeArchitect';
+    const updated: PlayerProfile = {
+      ...profile,
+      displayName: trimmed,
+      lastActive: Date.now(),
+    };
+
+    saveProfile(updated);
+    onProfileUpdated(updated);
+    setNameSavedNotice(true);
+
+    try {
+      await updateUserProfileInFirestore(updated);
+    } catch (err) {
+      console.warn('Could not sync name to cloud immediately:', err);
+    }
+
+    setTimeout(() => setNameSavedNotice(false), 2000);
+  };
 
   const handleGoogleSignIn = async () => {
     sound.playClick();
@@ -40,6 +65,7 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
         await updateUserProfileInFirestore(updated);
       }
 
+      saveProfile(updated);
       onProfileUpdated(updated);
       setIsLoading(false);
       onClose();
@@ -87,18 +113,47 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
           </div>
           <div>
             <h2 className="font-display text-2xl font-black text-white text-outline-sm">
-              FIREBASE AUTH
+              ARCHITECT VAULT
             </h2>
             <p className="font-mono text-xs text-orange-400 uppercase">
-              Cloud Identity & Cross-Device Sync
+              Cloud Save & Global Sync
             </p>
           </div>
         </div>
 
+        {/* Live Handle Quick Edit */}
+        <form onSubmit={handleUpdateName} className="mt-5 border border-orange-950 bg-slate-950/80 p-3.5 space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="font-mono text-[11px] font-bold text-amber-300 uppercase">
+              Live Architect Handle
+            </label>
+            {nameSavedNotice && (
+              <span className="flex items-center gap-1 font-mono text-[10px] text-emerald-400 font-bold">
+                <Check className="h-3 w-3" /> Updated Live!
+              </span>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              maxLength={24}
+              placeholder="Your architect name"
+              className="flex-1 border border-orange-950 bg-slate-900 px-3 py-1.5 font-display text-sm font-bold text-white focus:border-orange-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="btn-skew border border-amber-400 bg-amber-400 px-3 py-1.5 font-display text-xs font-black text-slate-950 uppercase hover:bg-amber-300 shadow-hard"
+            >
+              Save
+            </button>
+          </div>
+        </form>
+
         {/* Info Banner */}
-        <div className="mt-5 border border-orange-950 bg-slate-950/70 p-3.5 text-xs font-mono text-orange-200/80 leading-relaxed">
-          Authenticate with Google to preserve your tower records, lock in your spot on the live
-          global leaderboard, and earn the verified architect badge.
+        <div className="mt-4 border border-orange-950/80 bg-slate-950/50 p-3 text-xs font-mono text-orange-200/80 leading-relaxed">
+          Link your Google account to back up tower heights to the global cloud, unlock cross-device synchronization, and secure your Champion badge on the World Leaderboard.
         </div>
 
         {errorMsg && (
@@ -109,17 +164,17 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
 
         {/* Auth status & actions */}
         {!profile.isGuest ? (
-          <div className="mt-6 space-y-4">
-            <div className="border border-amber-500/50 bg-amber-950/30 p-3.5 shadow-hard">
+          <div className="mt-5 space-y-3">
+            <div className="border border-amber-500/50 bg-amber-950/30 p-3 shadow-hard">
               <div className="flex items-center gap-2 text-amber-300 font-mono text-xs font-bold uppercase">
                 <CheckCircle2 className="h-4 w-4 text-amber-400" />
-                <span>Google Account Connected</span>
+                <span>Cloud Account Connected</span>
               </div>
-              <div className="mt-2 font-display text-lg font-bold text-white flex items-center gap-2">
+              <div className="mt-1.5 font-display text-base font-bold text-white flex items-center gap-2">
                 <span>{profile.avatar}</span>
                 <span>{profile.displayName}</span>
               </div>
-              <div className="font-mono text-xs text-slate-400 mt-0.5">{profile.email}</div>
+              <div className="font-mono text-xs text-slate-400">{profile.email}</div>
             </div>
 
             <button
@@ -127,11 +182,11 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
               onClick={handleSignOut}
               className="btn-skew w-full border-2 border-slate-700 bg-slate-800 py-2.5 font-display text-xs font-bold tracking-wider text-slate-300 shadow-hard hover:border-orange-500 hover:text-orange-300 uppercase"
             >
-              <div>Switch to Anonymous Guest Session</div>
+              <div>Switch to Cadet Mode</div>
             </button>
           </div>
         ) : (
-          <div className="mt-6 space-y-4">
+          <div className="mt-5 space-y-3">
             <button
               data-nav="btn-google-sign-in"
               onClick={handleGoogleSignIn}
@@ -139,7 +194,7 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
               className="btn-skew w-full border-2 border-orange-400 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400 py-3 font-display text-sm font-black tracking-wider text-slate-950 shadow-hard-amber hover:opacity-95 uppercase disabled:opacity-50"
             >
               <div className="flex items-center justify-center gap-2">
-                <span>{isLoading ? 'Connecting to Google...' : 'Sign in with Google'}</span>
+                <span>{isLoading ? 'Connecting to Cloud...' : 'Connect Google Cloud Save'}</span>
                 <ArrowRight className="h-4 w-4" />
               </div>
             </button>
@@ -148,9 +203,9 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
               data-nav="btn-continue-guest"
               onClick={handleGuestSignIn}
               disabled={isLoading}
-              className="btn-skew w-full border-2 border-slate-700 bg-slate-800 py-2.5 font-display text-xs font-bold tracking-wider text-slate-300 shadow-hard hover:border-orange-500 hover:text-orange-300 uppercase disabled:opacity-50"
+              className="btn-skew w-full border-2 border-slate-700 bg-slate-800 py-2 font-display text-xs font-bold tracking-wider text-slate-300 shadow-hard hover:border-orange-500 hover:text-orange-300 uppercase disabled:opacity-50"
             >
-              <div>Continue as Anonymous Architect (Guest)</div>
+              <div>Play in Cadet Mode (Local Save & Public Board)</div>
             </button>
           </div>
         )}

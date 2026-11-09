@@ -94,7 +94,10 @@ export interface LeaderboardEntry {
 export interface AudioSettings {
   soundEnabled: boolean;
   musicEnabled: boolean;
-  volume: number; // 0.0 - 1.0
+  sfxEnabled?: boolean;
+  sfxVolume: number; // 0.0 - 1.0
+  musicVolume: number; // 0.0 - 1.0
+  volume: number; // master 0.0 - 1.0
 }
 
 export interface StackingBlock {
