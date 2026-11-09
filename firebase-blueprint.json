@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered player profile and cumulative career stacking statistics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the player.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public gaming display name chosen by the player.",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "avatar": {
+          "type": "string",
+          "description": "Selected avatar emoji or insignia core symbol.",
+          "maxLength": 16
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether the user is playing anonymously as guest or authenticated."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address if authenticated with Google.",
+          "maxLength": 128
+        },
+        "bestHeight": {
+          "type": "number",
+          "description": "All-time highest tower floor reached by player."
+        },
+        "bestScore": {
+          "type": "number",
+          "description": "All-time highest score achieved by player."
+        },
+        "totalGames": {
+          "type": "number",
+          "description": "Total number of games played."
+        },
+        "totalBlocksStacked": {
+          "type": "number",
+          "description": "Cumulative total of blocks stacked."
+        },
+        "totalPerfectDrops": {
+          "type": "number",
+          "description": "Cumulative total of perfect alignment drops."
+        },
+        "highestCombo": {
+          "type": "number",
+          "description": "Highest combo streak achieved."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when profile was last updated."
+        }
+      },
+      "required": ["userId", "displayName", "avatar", "bestHeight", "bestScore", "totalGames", "totalBlocksStacked", "totalPerfectDrops", "highestCombo"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Player best score entry indexed for real-time leaderboard rankings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player.",
+          "maxLength": 128
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Player display name at the time of the score.",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "avatar": {
+          "type": "string",
+          "description": "Player insignia avatar symbol.",
+          "maxLength": 16
+        },
+        "score": {
+          "type": "number",
+          "description": "Highest score achieved."
+        },
+        "height": {
+          "type": "number",
+          "description": "Tower height achieved."
+        },
+        "perfectDrops": {
+          "type": "number",
+          "description": "Number of perfect drops in the run."
+        },
+        "maxCombo": {
+          "type": "number",
+          "description": "Max combo in the run."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Percentage accuracy of drops."
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether the record was set as anonymous guest."
+        },
+        "verifiedAccount": {
+          "type": "boolean",
+          "description": "Whether the user account is Google authenticated."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when high score was recorded."
+        }
+      },
+      "required": ["userId", "playerName", "avatar", "score", "height", "perfectDrops", "maxCombo", "accuracy", "isAnonymous", "verifiedAccount"]
+    },
+    "RunRecord": {
+      "title": "RunRecord",
+      "description": "Individual game session result log.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player.",
+          "maxLength": 128
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Player name.",
+          "maxLength": 32
+        },
+        "avatar": {
+          "type": "string",
+          "description": "Player avatar.",
+          "maxLength": 16
+        },
+        "height": {
+          "type": "number",
+          "description": "Floors stacked."
+        },
+        "score": {
+          "type": "number",
+          "description": "Points scored."
+        },
+        "perfectDrops": {
+          "type": "number",
+          "description": "Count of perfect drops."
+        },
+        "totalDrops": {
+          "type": "number",
+          "description": "Total block drops in the run."
+        },
+        "maxCombo": {
+          "type": "number",
+          "description": "Max combo achieved."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Drop accuracy percentage."
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "Whether user is anonymous."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the run was completed."
+        }
+      },
+      "required": ["userId", "playerName", "height", "score", "perfectDrops", "totalDrops", "maxCombo", "accuracy"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Stores user player profile and cumulative stacking statistics."
+    },
+    "/leaderboard/{userId}": {
+      "schema": "LeaderboardEntry",
+      "description": "Stores each player's highest score entry for live rank and winner calculation."
+    },
+    "/runs/{runId}": {
+      "schema": "RunRecord",
+      "description": "Stores historical game run sessions for the player."
+    }
+  }
+}

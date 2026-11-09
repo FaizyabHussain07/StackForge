@@ -1,20 +1,18 @@
 import React, { useState } from 'react';
 import { PlayerProfile, PlayerStats, AudioSettings } from '../types/game';
-import { saveProfile, DEFAULT_AVATARS, saveAudioSettings, loadAudioSettings } from '../services/storage';
+import { DEFAULT_AVATARS, saveAudioSettings, loadAudioSettings } from '../services/storage';
+import { updateUserProfileInFirestore } from '../services/firestoreService';
 import { sound } from '../services/audio';
 import {
   User,
   ShieldCheck,
   Volume2,
-  VolumeX,
   Save,
   Check,
-  RefreshCw,
   Sparkles,
-  Award,
-  Layers,
+  Flame,
+  CloudCheck,
   AlertTriangle,
-  RotateCcw,
 } from 'lucide-react';
 
 interface ProfileScreenProps {
@@ -33,14 +31,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onResetStats,
 }) => {
   const [displayName, setDisplayName] = useState(profile.displayName);
-  const [selectedAvatar, setSelectedAvatar] = useState(profile.avatar || '🔷');
+  const [selectedAvatar, setSelectedAvatar] = useState(profile.avatar || '🔥');
   const [savedNotice, setSavedNotice] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     sound.playClick();
+    setIsSaving(true);
 
     const trimmed = displayName.trim() || 'ForgeArchitect';
     const updated: PlayerProfile = {
@@ -50,13 +50,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       lastActive: Date.now(),
     };
 
-    saveProfile(updated);
-    onProfileUpdated(updated);
-
-    setSavedNotice(true);
-    setTimeout(() => {
-      setSavedNotice(false);
-    }, 2000);
+    try {
+      await updateUserProfileInFirestore(updated);
+      onProfileUpdated(updated);
+      setSavedNotice(true);
+      setTimeout(() => {
+        setSavedNotice(false);
+      }, 2500);
+    } catch (err) {
+      console.error('Failed to update profile:', err);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleToggleSound = () => {
@@ -84,14 +89,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     <div className="relative min-h-[calc(100vh-61px)] w-full overflow-y-auto bg-slate-950 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-3xl space-y-8">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-slate-800 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-orange-950/80 pb-5">
           <div>
             <h1 className="font-display text-3xl font-black text-white text-outline-sm flex items-center gap-2">
-              <User className="h-7 w-7 text-fuchsia-400" />
-              <span>PLAYER PROFILE & SETTINGS</span>
+              <User className="h-7 w-7 text-orange-400" />
+              <span>ARCHITECT PROFILE & SETTINGS</span>
             </h1>
-            <p className="font-mono text-xs text-slate-400 mt-1">
-              Configure your fair-play identity and stacking parameters
+            <p className="font-mono text-xs text-orange-200/60 mt-1">
+              Configure your Firebase cloud identity and live leaderboard presence
             </p>
           </div>
 
@@ -101,59 +106,62 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             onClick={onOpenAuth}
             className={`btn-skew border-2 px-4 py-2 font-display text-xs font-bold uppercase transition-all ${
               profile.isGuest
-                ? 'border-cyan-400 bg-cyan-400 text-slate-950 shadow-hard-cyan'
-                : 'border-slate-700 bg-slate-900 text-cyan-300 shadow-hard hover:border-slate-500'
+                ? 'border-amber-400 bg-amber-400 text-slate-950 shadow-hard-amber'
+                : 'border-orange-500/60 bg-slate-900 text-amber-300 shadow-hard hover:border-amber-400'
             }`}
           >
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4" />
-              <span>{profile.isGuest ? 'Sign In With Manus' : 'Manus Account Connected'}</span>
+              <span>{profile.isGuest ? 'Sign In With Google' : 'Google Account Active'}</span>
             </div>
           </button>
         </div>
 
         {/* Saved Toast Notification */}
         {savedNotice && (
-          <div className="border-2 border-emerald-400 bg-emerald-950/80 p-3 shadow-hard flex items-center gap-2 text-emerald-300 font-mono text-xs font-bold animate-in fade-in duration-200">
+          <div className="border-2 border-emerald-400 bg-emerald-950/90 p-3.5 shadow-hard flex items-center gap-2 text-emerald-300 font-mono text-xs font-bold animate-in fade-in duration-200">
             <Check className="h-4 w-4" />
-            <span>Profile successfully updated and saved!</span>
+            <span>Profile and Leaderboard successfully updated in Firebase Firestore!</span>
           </div>
         )}
 
         {/* SECTION 1: Identity & Avatar */}
-        <form onSubmit={handleSave} className="panel-notched relative border-2 border-slate-800 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-6">
+        <form
+          onSubmit={handleSave}
+          className="panel-notched relative border-2 border-orange-950 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-6"
+        >
           <div>
             <h2 className="font-display text-lg font-black text-white uppercase flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-400" />
-              <span>Display Identity</span>
+              <Flame className="h-5 w-5 text-orange-400" />
+              <span>Forge Identity & Leaderboard Name</span>
             </h2>
             <p className="font-mono text-xs text-slate-400 mt-0.5">
-              Used for local progress tracking and guest leaderboard submissions
+              This name and insignia appear on the real-time Firebase leaderboard for all players to see
             </p>
           </div>
 
           {/* Display Name Input */}
           <div>
-            <label className="block font-mono text-xs font-bold text-slate-300 uppercase mb-2">
-              Display Name
+            <label className="block font-mono text-xs font-bold text-orange-300 uppercase mb-2">
+              Architect Handle
             </label>
             <input
               data-nav="input-display-name"
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              maxLength={22}
+              maxLength={28}
               placeholder="Enter player handle"
-              className="w-full border-2 border-slate-700 bg-slate-950 px-3.5 py-2.5 font-display text-base font-bold text-white placeholder-slate-600 focus:border-amber-400 focus:outline-none"
+              className="w-full border-2 border-orange-950 bg-slate-950 px-3.5 py-2.5 font-display text-base font-bold text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
             />
           </div>
 
           {/* Avatar / Insignia Selector */}
           <div>
-            <label className="block font-mono text-xs font-bold text-slate-300 uppercase mb-2">
+            <label className="block font-mono text-xs font-bold text-orange-300 uppercase mb-2">
               Architect Core Insignia
             </label>
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2.5">
+            <div className="grid grid-cols-5 sm:grid-cols-10 gap-2.5">
               {DEFAULT_AVATARS.map((av) => (
                 <button
                   key={av}
@@ -165,8 +173,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   }}
                   className={`flex h-12 w-12 items-center justify-center border-2 text-2xl transition-all ${
                     selectedAvatar === av
-                      ? 'border-amber-400 bg-amber-500/20 shadow-hard-amber scale-105'
-                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-600'
+                      ? 'border-orange-500 bg-orange-600/30 shadow-hard-amber scale-105'
+                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-orange-700/60'
                   }`}
                 >
                   {av}
@@ -180,63 +188,64 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <button
               data-nav="btn-save-profile"
               type="submit"
-              className="btn-skew border-2 border-amber-400 bg-amber-400 px-6 py-2.5 font-display text-sm font-black tracking-wider text-slate-950 shadow-hard-amber hover:bg-amber-300 uppercase"
+              disabled={isSaving}
+              className="btn-skew border-2 border-orange-400 bg-gradient-to-r from-amber-400 to-orange-500 px-6 py-2.5 font-display text-sm font-black tracking-wider text-slate-950 shadow-hard-amber hover:opacity-95 uppercase disabled:opacity-50"
             >
               <div className="flex items-center gap-2">
                 <Save className="h-4 w-4" />
-                <span>Save Profile</span>
+                <span>{isSaving ? 'Syncing to Firestore...' : 'Save Profile & Update Board'}</span>
               </div>
             </button>
           </div>
         </form>
 
-        {/* SECTION 2: Manus Account & Cross-Device Sync */}
-        <div className="panel-notched border-2 border-slate-800 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-4">
+        {/* SECTION 2: Firebase Account & Cloud Sync */}
+        <div className="panel-notched border-2 border-orange-950 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-display text-lg font-black text-white uppercase flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-cyan-400" />
-                <span>Manus Account Status</span>
+                <ShieldCheck className="h-5 w-5 text-amber-400" />
+                <span>Firebase Authentication & Cloud State</span>
               </h2>
               <p className="font-mono text-xs text-slate-400 mt-0.5">
                 {profile.isGuest
-                  ? 'Currently operating in local Guest Mode'
-                  : 'Authenticated via Manus OAuth'}
+                  ? 'Playing under an anonymous Firebase Auth session'
+                  : `Signed in as ${profile.email || 'Google User'}`}
               </p>
             </div>
             <span
               className={`border px-2.5 py-1 font-mono text-xs font-bold uppercase ${
                 profile.isGuest
-                  ? 'border-amber-500/40 bg-amber-950/30 text-amber-300'
-                  : 'border-cyan-500/50 bg-cyan-950/30 text-cyan-300'
+                  ? 'border-orange-500/40 bg-orange-950/30 text-orange-300'
+                  : 'border-amber-400/60 bg-amber-950/30 text-amber-300'
               }`}
             >
-              {profile.isGuest ? 'Guest' : 'OAuth Active'}
+              {profile.isGuest ? 'Anonymous UID' : 'Google Verified'}
             </span>
           </div>
 
-          <div className="border border-slate-800 bg-slate-950/60 p-4 font-mono text-xs text-slate-300 leading-relaxed">
-            Signed-in players can carry their profile, progress, and game records across devices;
-            guest mode remains available for local/offline play and does not promise cross-device
-            continuity.
+          <div className="border border-orange-950 bg-slate-950/70 p-4 font-mono text-xs text-orange-200/80 leading-relaxed">
+            All records, best scores, and tower heights are stored directly in your cloud Firestore
+            database. Signed-in Google accounts carry their progress across multiple devices and
+            receive the verified badge on the leaderboard.
           </div>
 
           <div>
             <button
               data-nav="btn-manage-oauth"
               onClick={onOpenAuth}
-              className="btn-skew border-2 border-cyan-400 bg-cyan-400 px-5 py-2 font-display text-xs font-bold text-slate-950 shadow-hard-cyan hover:bg-cyan-300 uppercase"
+              className="btn-skew border-2 border-amber-400 bg-amber-400 px-5 py-2 font-display text-xs font-bold text-slate-950 shadow-hard-amber hover:bg-amber-300 uppercase"
             >
-              <div>{profile.isGuest ? 'Link Manus Account' : 'Manage Account / Switch to Guest'}</div>
+              <div>{profile.isGuest ? 'Authenticate with Google' : 'Manage Account / Switch Mode'}</div>
             </button>
           </div>
         </div>
 
         {/* SECTION 3: Audio & SFX Configuration */}
-        <div className="panel-notched border-2 border-slate-800 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-5">
+        <div className="panel-notched border-2 border-orange-950 bg-slate-900/90 p-5 sm:p-7 shadow-hard space-y-5">
           <h2 className="font-display text-lg font-black text-white uppercase flex items-center gap-2">
-            <Volume2 className="h-5 w-5 text-emerald-400" />
-            <span>Audio & Synthesis</span>
+            <Volume2 className="h-5 w-5 text-amber-400" />
+            <span>Sound & Resonance</span>
           </h2>
 
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
@@ -251,7 +260,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               onClick={handleToggleSound}
               className={`border-2 px-3.5 py-1.5 font-mono text-xs font-bold uppercase transition-all ${
                 audioSettings.soundEnabled
-                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-300'
                   : 'border-slate-700 bg-slate-800 text-slate-500'
               }`}
             >
@@ -262,7 +271,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <div>
             <div className="flex justify-between font-mono text-xs text-slate-300 mb-2">
               <span>Master Volume</span>
-              <span className="font-bold text-emerald-400">
+              <span className="font-bold text-amber-400">
                 {Math.round(audioSettings.volume * 100)}%
               </span>
             </div>
@@ -274,19 +283,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               step="0.05"
               value={audioSettings.volume}
               onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-              className="w-full accent-emerald-400 cursor-pointer"
+              className="w-full accent-amber-400 cursor-pointer"
             />
           </div>
         </div>
 
-        {/* SECTION 4: Career Reset & Maintenance */}
-        <div className="panel-notched border-2 border-rose-900/60 bg-slate-900/60 p-5 shadow-hard space-y-3">
+        {/* SECTION 4: Data Maintenance */}
+        <div className="panel-notched border-2 border-rose-950/80 bg-slate-900/60 p-5 shadow-hard space-y-3">
           <h2 className="font-display text-base font-bold text-rose-400 uppercase flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" />
-            <span>Data Maintenance</span>
+            <span>Reset Local Session Data</span>
           </h2>
           <p className="font-mono text-xs text-slate-400">
-            Reset local runs and stats history. This clears your local records on this browser.
+            Clear browser cached credentials and reset local state.
           </p>
 
           {!showResetConfirm ? (
@@ -295,7 +304,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               onClick={() => setShowResetConfirm(true)}
               className="border border-rose-800/80 bg-rose-950/40 px-3.5 py-1.5 font-mono text-xs font-bold text-rose-300 hover:border-rose-500 uppercase"
             >
-              Reset Local Stats
+              Reset Local Session
             </button>
           ) : (
             <div className="flex items-center gap-2">

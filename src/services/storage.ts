@@ -13,7 +13,7 @@ const RUNS_KEY = 'stackforge_runs';
 const AUDIO_KEY = 'stackforge_audio';
 const LEADERBOARD_KEY = 'stackforge_leaderboard_custom';
 
-const DEFAULT_AVATARS = ['⚡', '💎', '🔷', '🔶', '🔮', '🛡️', '👑', '🚀'];
+const DEFAULT_AVATARS = ['🔥', '⚡', '👑', '⚔️', '🛡️', '💎', '🐉', '☄️', '🔮', '🚀'];
 
 export function getDefaultProfile(): PlayerProfile {
   const randomSuffix = Math.floor(100 + Math.random() * 900);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { RunRecord } from '../../types/game';
+import { RunRecord, GameTheme, ReplayStep } from '../../types/game';
+import { THEMES, getThemeTowerColor } from '../themes';
 import { sound } from '../../services/audio';
 
 export interface DropFeedback {
@@ -10,6 +11,7 @@ export interface DropFeedback {
   combo: number;
   accuracy: number;
   sliceSize?: number;
+  speed: number;
 }
 
 interface ActiveBlockState {
@@ -69,11 +71,20 @@ export class StackEngine {
   private camera: THREE.PerspectiveCamera | null = null;
   private pmremGenerator: THREE.PMREMGenerator | null = null;
 
+  // Active theme
+  private theme: GameTheme = 'magma';
+  private keyLight: THREE.DirectionalLight | null = null;
+  private hemiLight: THREE.HemisphereLight | null = null;
+  private rimLight: THREE.DirectionalLight | null = null;
+  private pedestalConduit: THREE.Mesh | null = null;
+  private pedestalPlinth: THREE.Mesh | null = null;
+
   private isSoftwareGl: boolean = false;
   private animationFrameId: number = 0;
   private syncTimeoutId: number = 0;
   private isRunning: boolean = false;
   private isPaused: boolean = false;
+  private isReplayMode: boolean = false;
 
   // Stacking state
   private tower: TowerBlock[] = [];
@@ -81,6 +92,7 @@ export class StackEngine {
   private debrisList: DebrisItem[] = [];
   private sparks: SparkParticle[] = [];
   private backgroundStars: THREE.Points | null = null;
+  private recordedSteps: ReplayStep[] = [];
 
   // Camera tracking
   private cameraTargetY: number = 2.5;
@@ -104,7 +116,8 @@ export class StackEngine {
   private readonly _vec3 = new THREE.Vector3();
   private readonly _color = new THREE.Color();
 
-  constructor() {
+  constructor(initialTheme: GameTheme = 'magma') {
+    this.theme = initialTheme;
     this.detectSoftwareGl();
   }
 
@@ -137,6 +150,7 @@ export class StackEngine {
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
+    const currentThemeConfig = THEMES[this.theme];
 
     // Initialize WebGLRenderer
     this.renderer = new THREE.WebGLRenderer({
@@ -156,8 +170,8 @@ export class StackEngine {
 
     // Initialize Scene
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x090d16);
-    this.scene.fog = new THREE.FogExp2(0x090d16, 0.032);
+    this.scene.background = new THREE.Color(currentThemeConfig.bgHex);
+    this.scene.fog = new THREE.FogExp2(currentThemeConfig.fogHex, 0.032);
 
     // Studio Environment map via RoomEnvironment for realistic PBR sheen
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
@@ -184,68 +198,96 @@ export class StackEngine {
     this.loop();
   }
 
+  public setTheme(theme: GameTheme) {
+    this.theme = theme;
+    const conf = THEMES[theme];
+
+    if (this.scene) {
+      this.scene.background = new THREE.Color(conf.bgHex);
+      if (this.scene.fog instanceof THREE.FogExp2) {
+        this.scene.fog.color.setHex(conf.fogHex);
+      }
+    }
+
+    if (this.keyLight) this.keyLight.color.setHex(conf.keyLightColor);
+    if (this.hemiLight) this.hemiLight.color.setHex(conf.fillLightColor);
+    if (this.rimLight) this.rimLight.color.setHex(conf.rimLightColor);
+
+    if (this.pedestalPlinth) {
+      (this.pedestalPlinth.material as THREE.MeshStandardMaterial).color.setHex(conf.plinthColor);
+    }
+
+    if (this.pedestalConduit) {
+      const mat = this.pedestalConduit.material as THREE.MeshStandardMaterial;
+      mat.color.setHex(conf.conduitColor);
+      mat.emissive.setHex(conf.conduitEmissive);
+    }
+  }
+
   private setupLighting() {
     if (!this.scene) return;
+    const conf = THEMES[this.theme];
 
-    // Warm Key Light with directional shadow
-    const keyLight = new THREE.DirectionalLight(0xfffaed, 2.2);
-    keyLight.position.set(10, 18, 12);
+    // Key Light
+    this.keyLight = new THREE.DirectionalLight(conf.keyLightColor, 2.4);
+    this.keyLight.position.set(10, 18, 12);
     if (!this.isSoftwareGl) {
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
-      keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 45;
+      this.keyLight.castShadow = true;
+      this.keyLight.shadow.mapSize.width = 1024;
+      this.keyLight.shadow.mapSize.height = 1024;
+      this.keyLight.shadow.camera.near = 1;
+      this.keyLight.shadow.camera.far = 45;
       const d = 8;
-      keyLight.shadow.camera.left = -d;
-      keyLight.shadow.camera.right = d;
-      keyLight.shadow.camera.top = d;
-      keyLight.shadow.camera.bottom = -d;
-      keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.02;
+      this.keyLight.shadow.camera.left = -d;
+      this.keyLight.shadow.camera.right = d;
+      this.keyLight.shadow.camera.top = d;
+      this.keyLight.shadow.camera.bottom = -d;
+      this.keyLight.shadow.bias = -0.0005;
+      this.keyLight.shadow.normalBias = 0.02;
     }
-    this.scene.add(keyLight);
+    this.scene.add(this.keyLight);
 
-    // Cool Sky / Earth Hemisphere fill light
-    const hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x0f172a, 1.4);
-    this.scene.add(hemiLight);
+    // Fill Light
+    this.hemiLight = new THREE.HemisphereLight(conf.fillLightColor, 0x090d16, 1.2);
+    this.scene.add(this.hemiLight);
 
-    // Cyber Cyan / Magenta rim backlight
-    const rimLight = new THREE.DirectionalLight(0xa855f7, 1.3);
-    rimLight.position.set(-10, 8, -10);
-    this.scene.add(rimLight);
+    // Rim Light
+    this.rimLight = new THREE.DirectionalLight(conf.rimLightColor, 1.8);
+    this.rimLight.position.set(-10, 8, -10);
+    this.scene.add(this.rimLight);
   }
 
   private setupBasePedestal() {
     if (!this.scene) return;
+    const conf = THEMES[this.theme];
 
     const baseGroup = new THREE.Group();
     baseGroup.name = 'pedestal';
 
-    // 1. Dark graphite foundation plinth
+    // 1. Base foundation plinth
     const plinthGeo = new THREE.BoxGeometry(4.2, 0.8, 4.2);
     const plinthMat = new THREE.MeshStandardMaterial({
-      color: 0x111827,
+      color: conf.plinthColor,
       roughness: 0.35,
-      metalness: 0.6,
+      metalness: 0.7,
     });
-    const plinth = new THREE.Mesh(plinthGeo, plinthMat);
-    plinth.position.y = -0.4;
-    plinth.receiveShadow = !this.isSoftwareGl;
-    baseGroup.add(plinth);
+    this.pedestalPlinth = new THREE.Mesh(plinthGeo, plinthMat);
+    this.pedestalPlinth.position.y = -0.4;
+    this.pedestalPlinth.receiveShadow = !this.isSoftwareGl;
+    baseGroup.add(this.pedestalPlinth);
 
-    // 2. Recessed neon conduit border
-    const ringGeo = new THREE.BoxGeometry(4.35, 0.08, 4.35);
+    // 2. Glowing conduit border
+    const ringGeo = new THREE.BoxGeometry(4.35, 0.09, 4.35);
     const ringMat = new THREE.MeshStandardMaterial({
-      color: 0x06b6d4,
-      emissive: 0x06b6d4,
-      emissiveIntensity: 0.8,
+      color: conf.conduitColor,
+      emissive: conf.conduitEmissive,
+      emissiveIntensity: 1.4,
       roughness: 0.1,
-      metalness: 0.9,
+      metalness: 0.8,
     });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.y = 0.02;
-    baseGroup.add(ring);
+    this.pedestalConduit = new THREE.Mesh(ringGeo, ringMat);
+    this.pedestalConduit.position.y = 0.02;
+    baseGroup.add(this.pedestalConduit);
 
     // 3. Anchor corner pillars
     const pylonGeo = new THREE.CylinderGeometry(0.2, 0.25, 0.9, 8);
@@ -323,11 +365,11 @@ export class StackEngine {
   private setupBackground() {
     if (!this.scene) return;
 
-    // Atmospheric starry cosmic field
     const count = 350;
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
+    const conf = THEMES[this.theme];
 
     for (let i = 0; i < count; i++) {
       const radius = 25 + Math.random() * 35;
@@ -338,11 +380,11 @@ export class StackEngine {
       positions[i * 3 + 1] = Math.random() * 80 - 15;
       positions[i * 3 + 2] = radius * Math.cos(phi) * Math.sin(theta);
 
-      // Cyber cyan & warm gold stars
-      const isGold = Math.random() > 0.6;
-      colors[i * 3] = isGold ? 1.0 : 0.25;
-      colors[i * 3 + 1] = isGold ? 0.85 : 0.8;
-      colors[i * 3 + 2] = isGold ? 0.5 : 1.0;
+      const colorHex = conf.particleColors[Math.floor(Math.random() * conf.particleColors.length)];
+      const c = new THREE.Color(colorHex);
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
     }
 
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -361,6 +403,7 @@ export class StackEngine {
   }
 
   public start() {
+    this.isReplayMode = false;
     this.reset();
     this.spawnNextBlock();
   }
@@ -368,7 +411,6 @@ export class StackEngine {
   public reset() {
     if (!this.scene) return;
 
-    // Clear previous tower blocks (keep base block only)
     for (let i = 1; i < this.tower.length; i++) {
       this.scene.remove(this.tower[i].mesh);
       this.tower[i].mesh.geometry.dispose();
@@ -376,7 +418,6 @@ export class StackEngine {
     }
     this.tower = [this.tower[0]];
 
-    // Clear active block
     if (this.activeBlock) {
       this.scene.remove(this.activeBlock.mesh);
       this.activeBlock.mesh.geometry.dispose();
@@ -384,7 +425,6 @@ export class StackEngine {
       this.activeBlock = null;
     }
 
-    // Clear debris
     this.debrisList.forEach((d) => {
       this.scene?.remove(d.mesh);
       d.mesh.geometry.dispose();
@@ -392,7 +432,6 @@ export class StackEngine {
     });
     this.debrisList = [];
 
-    // Clear sparks
     this.sparks.forEach((s) => {
       this.scene?.remove(s.mesh);
       s.mesh.geometry.dispose();
@@ -400,7 +439,7 @@ export class StackEngine {
     });
     this.sparks = [];
 
-    // Reset stats
+    this.recordedSteps = [];
     this.height = 0;
     this.score = 0;
     this.combo = 0;
@@ -411,6 +450,11 @@ export class StackEngine {
     this.cameraTargetY = 2.5;
     this.currentCameraY = 2.5;
     this.shakeIntensity = 0;
+  }
+
+  // Progressive speed scaling formula requested by user
+  private calculateSpeed(floor: number): number {
+    return 2.3 + Math.pow(floor, 0.65) * 0.28;
   }
 
   private spawnNextBlock() {
@@ -426,7 +470,6 @@ export class StackEngine {
     const mat = this.createBlockMaterial(color);
     const mesh = new THREE.Mesh(geo, mat);
 
-    // Initial starting position outside visible tower bounds
     const spawnDistance = 4.2;
     const startX = axis === 'x' ? -spawnDistance : top.x;
     const startZ = axis === 'z' ? -spawnDistance : top.z;
@@ -436,8 +479,7 @@ export class StackEngine {
 
     this.scene.add(mesh);
 
-    // Movement speed increases smoothly with tower height
-    const speed = 2.2 + Math.min(nextHeight * 0.04, 2.5);
+    const speed = this.calculateSpeed(nextHeight);
 
     this.activeBlock = {
       mesh,
@@ -455,7 +497,7 @@ export class StackEngine {
   }
 
   public dropBlock(): boolean {
-    if (!this.activeBlock || !this.scene || this.tower.length === 0) return false;
+    if (!this.activeBlock || !this.scene || this.tower.length === 0 || this.isReplayMode) return false;
 
     const top = this.tower[this.tower.length - 1];
     const active = this.activeBlock;
@@ -475,23 +517,20 @@ export class StackEngine {
 
     const absDelta = Math.abs(delta);
 
-    // Check for PERFECT DROP
+    // PERFECT DROP
     if (absDelta <= PERFECT_TOLERANCE) {
       this.combo += 1;
       if (this.combo > this.maxCombo) this.maxCombo = this.combo;
       this.perfectDrops += 1;
       this.height += 1;
 
-      // Base score per layer + combo bonus
       const layerScore = 100 + this.combo * 40;
       this.score += layerScore;
 
-      // Snap active block cleanly to top block position
       let finalWidth = top.width;
       let finalDepth = top.depth;
-
-      // Combo Surge: consecutive perfects restore or expand block dimension slightly!
       let triggeredSurge = false;
+
       if (this.combo >= 3 && (finalWidth < MAX_SIZE || finalDepth < MAX_SIZE)) {
         finalWidth = Math.min(MAX_SIZE, finalWidth + 0.2);
         finalDepth = Math.min(MAX_SIZE, finalDepth + 0.2);
@@ -504,7 +543,6 @@ export class StackEngine {
         active.mesh.geometry = new THREE.BoxGeometry(finalWidth, BLOCK_HEIGHT, finalDepth);
       }
 
-      // Add to tower
       this.tower.push({
         mesh: active.mesh,
         x: top.x,
@@ -515,11 +553,22 @@ export class StackEngine {
         height: BLOCK_HEIGHT,
       });
 
-      // Sound & feedback
+      // Record step for Replay
+      this.recordedSteps.push({
+        floor: this.height,
+        axis,
+        x: top.x,
+        y: active.y,
+        z: top.z,
+        width: finalWidth,
+        depth: finalDepth,
+        isPerfect: true,
+        score: this.score,
+        combo: this.combo,
+      });
+
       sound.playPerfect(this.combo);
-      if (triggeredSurge) {
-        sound.playComboSurge();
-      }
+      if (triggeredSurge) sound.playComboSurge();
 
       this.triggerSparks(top.x, active.y, top.z, finalWidth, finalDepth, active.color);
       this.shakeIntensity = 0.08;
@@ -534,19 +583,20 @@ export class StackEngine {
         score: this.score,
         combo: this.combo,
         accuracy,
+        speed: active.speed,
       });
 
       this.spawnNextBlock();
       return true;
     }
 
-    // Check for Partial Overlap (SLICE)
+    // PARTIAL OVERLAP (SLICE)
     const overlap = size - absDelta;
 
     if (overlap > 0) {
-      this.combo = 0; // Combo broken
+      this.combo = 0;
       this.height += 1;
-      this.score += 70; // Standard placement score
+      this.score += 70;
 
       let newWidth = top.width;
       let newDepth = top.depth;
@@ -565,11 +615,9 @@ export class StackEngine {
         debrisZ = active.z;
 
         if (delta > 0) {
-          // Overshot in positive X
           newX = top.x + delta / 2;
           debrisX = newX + newWidth / 2 + debrisWidth / 2;
         } else {
-          // Undershot in negative X
           newX = top.x + delta / 2;
           debrisX = newX - newWidth / 2 - debrisWidth / 2;
         }
@@ -580,17 +628,14 @@ export class StackEngine {
         debrisX = active.x;
 
         if (delta > 0) {
-          // Overshot in positive Z
           newZ = top.z + delta / 2;
           debrisZ = newZ + newDepth / 2 + debrisDepth / 2;
         } else {
-          // Undershot in negative Z
           newZ = top.z + delta / 2;
           debrisZ = newZ - newDepth / 2 - debrisDepth / 2;
         }
       }
 
-      // Re-create kept block with precise dimensions
       active.mesh.geometry.dispose();
       active.mesh.geometry = new THREE.BoxGeometry(newWidth, BLOCK_HEIGHT, newDepth);
       active.mesh.position.set(newX, active.y, newZ);
@@ -605,10 +650,22 @@ export class StackEngine {
         height: BLOCK_HEIGHT,
       });
 
-      // Spawn falling debris with tumble physics
+      // Record step for Replay
+      this.recordedSteps.push({
+        floor: this.height,
+        axis,
+        x: newX,
+        y: active.y,
+        z: newZ,
+        width: newWidth,
+        depth: newDepth,
+        isPerfect: false,
+        score: this.score,
+        combo: 0,
+      });
+
       this.spawnDebris(debrisX, active.y, debrisZ, debrisWidth, debrisDepth, active.color, axis, delta > 0 ? 1 : -1);
 
-      // Sound & feedback
       sound.playSlice();
       this.shakeIntensity = 0.05;
 
@@ -623,19 +680,19 @@ export class StackEngine {
         combo: 0,
         accuracy,
         sliceSize: Math.round(debrisWidth || debrisDepth * 10) / 10,
+        speed: active.speed,
       });
 
       this.spawnNextBlock();
       return true;
     }
 
-    // Entire block missed! Game Over!
+    // GAME OVER
     this.handleGameOver(active, axis, delta > 0 ? 1 : -1);
     return false;
   }
 
   private handleGameOver(active: ActiveBlockState, axis: 'x' | 'z', dir: number) {
-    // Active block tumbles into the void
     this.spawnDebris(active.x, active.y, active.z, active.width, active.depth, active.color, axis, dir * 1.5);
     if (this.scene) {
       this.scene.remove(active.mesh);
@@ -659,7 +716,9 @@ export class StackEngine {
       maxCombo: this.maxCombo,
       accuracy,
       playerName: '',
+      theme: this.theme,
       isGuest: true,
+      replaySteps: [...this.recordedSteps],
     };
 
     this.onFeedbackCb?.({
@@ -668,11 +727,54 @@ export class StackEngine {
       score: this.score,
       combo: 0,
       accuracy,
+      speed: active.speed,
     });
 
     setTimeout(() => {
       this.onGameOverCb?.(record);
     }, 700);
+  }
+
+  // REPLAY ENGINE: Place a floor during replay playback
+  public placeReplayStep(step: ReplayStep) {
+    if (!this.scene) return;
+    this.isReplayMode = true;
+
+    const color = this.getTowerColor(step.floor);
+    const geo = new THREE.BoxGeometry(step.width, BLOCK_HEIGHT, step.depth);
+    const mat = this.createBlockMaterial(color);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(step.x, step.y, step.z);
+    mesh.castShadow = !this.isSoftwareGl;
+    mesh.receiveShadow = !this.isSoftwareGl;
+
+    this.scene.add(mesh);
+    this.tower.push({
+      mesh,
+      x: step.x,
+      y: step.y,
+      z: step.z,
+      width: step.width,
+      depth: step.depth,
+      height: BLOCK_HEIGHT,
+    });
+
+    if (step.isPerfect) {
+      sound.playPerfect(step.combo);
+      this.triggerSparks(step.x, step.y, step.z, step.width, step.depth, color);
+    } else {
+      sound.playSlice();
+    }
+
+    this.height = step.floor;
+    this.score = step.score;
+    this.combo = step.combo;
+    this.cameraTargetY = step.y + 2.5;
+  }
+
+  public prepareForReplay() {
+    this.isReplayMode = true;
+    this.reset();
   }
 
   private spawnDebris(
@@ -694,7 +796,6 @@ export class StackEngine {
     mesh.castShadow = !this.isSoftwareGl;
     this.scene.add(mesh);
 
-    // Initial outward kick and tumble
     const kickSpeed = 1.4;
     const vx = axis === 'x' ? direction * kickSpeed : (Math.random() - 0.5) * 0.4;
     const vz = axis === 'z' ? direction * kickSpeed : (Math.random() - 0.5) * 0.4;
@@ -717,16 +818,17 @@ export class StackEngine {
 
     const particleCount = this.isSoftwareGl ? 8 : 22;
     const geo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+    const conf = THEMES[this.theme];
 
     for (let i = 0; i < particleCount; i++) {
+      const sparkHex = conf.particleColors[Math.floor(Math.random() * conf.particleColors.length)];
       const mat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
+        color: sparkHex,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.95,
       });
       const mesh = new THREE.Mesh(geo, mat);
 
-      // Distribute sparks along perimeter
       const side = Math.floor(Math.random() * 4);
       let px = x;
       let pz = z;
@@ -753,10 +855,10 @@ export class StackEngine {
       this.sparks.push({
         mesh,
         vx: Math.cos(angle) * speed,
-        vy: 1.5 + Math.random() * 2.5,
+        vy: 2.0 + Math.random() * 2.8,
         vz: Math.sin(angle) * speed,
         life: 0,
-        maxLife: 0.45 + Math.random() * 0.25,
+        maxLife: 0.55 + Math.random() * 0.25,
       });
     }
   }
@@ -764,23 +866,17 @@ export class StackEngine {
   private createBlockMaterial(color: THREE.Color, isDebris: boolean = false): THREE.MeshStandardMaterial {
     return new THREE.MeshStandardMaterial({
       color: color,
-      roughness: 0.22,
-      metalness: 0.75,
+      roughness: 0.2,
+      metalness: 0.8,
       emissive: color,
-      emissiveIntensity: 0.15,
+      emissiveIntensity: 0.25,
       transparent: isDebris,
       opacity: 1.0,
     });
   }
 
-  // Smooth rainbow / synthwave / celestial gradient shifting by height
   private getTowerColor(heightIndex: number): THREE.Color {
-    // Cycle hues gracefully every 30 blocks
-    const hue = ((heightIndex * 13) % 360) / 360;
-    const saturation = 0.85;
-    const lightness = 0.58;
-    this._color.setHSL(hue, saturation, lightness);
-    return this._color.clone();
+    return getThemeTowerColor(this.theme, heightIndex, this._color);
   }
 
   private updateCameraPosition(snap: boolean = false) {
@@ -789,7 +885,6 @@ export class StackEngine {
     if (snap) {
       this.currentCameraY = this.cameraTargetY;
     } else {
-      // Exponential smoothing for silky camera glide
       this.currentCameraY = THREE.MathUtils.damp(this.currentCameraY, this.cameraTargetY, 5.0, 0.016);
     }
 
@@ -816,7 +911,7 @@ export class StackEngine {
 
     if (!this.isPaused) {
       // 1. Update Active Block
-      if (this.activeBlock) {
+      if (this.activeBlock && !this.isReplayMode) {
         const blk = this.activeBlock;
         const amplitude = 3.6;
 
@@ -856,7 +951,6 @@ export class StackEngine {
         d.mesh.rotation.y += d.rotVy * dt;
         d.mesh.rotation.z += d.rotVz * dt;
 
-        // Fade out
         const age = (Date.now() - d.createdAt) / 1000;
         if (age > 1.2) {
           d.alpha = Math.max(0, 1.0 - (age - 1.2) / 0.8);
@@ -905,7 +999,6 @@ export class StackEngine {
       this.renderer.render(this.scene, this.camera);
     }
 
-    // Schedule next frame according to Three.js software-WebGL guidelines
     if (this.isSoftwareGl && this.renderer) {
       this.afterDraw(this.loop);
     } else {

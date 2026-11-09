@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Deny Catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Connection validation document
+    match /test/{testId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // User Profiles
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'avatar', 'bestHeight', 'bestScore', 'totalGames', 'totalBlocksStacked', 'totalPerfectDrops', 'highestCombo'])
+        && data.keys().hasOnly(['userId', 'displayName', 'avatar', 'isAnonymous', 'email', 'bestHeight', 'bestScore', 'totalGames', 'totalBlocksStacked', 'totalPerfectDrops', 'highestCombo', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 32
+        && data.avatar is string && data.avatar.size() <= 16
+        && data.bestHeight is number && data.bestHeight >= 0
+        && data.bestScore is number && data.bestScore >= 0
+        && data.totalGames is number && data.totalGames >= 0
+        && data.totalBlocksStacked is number && data.totalBlocksStacked >= 0
+        && data.totalPerfectDrops is number && data.totalPerfectDrops >= 0
+        && data.highestCombo is number && data.highestCombo >= 0;
+    }
+
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId;
+      allow delete: if false;
+    }
+
+    // Leaderboard Records (keyed by userId)
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll(['userId', 'playerName', 'avatar', 'score', 'height', 'perfectDrops', 'maxCombo', 'accuracy', 'isAnonymous', 'verifiedAccount'])
+        && data.keys().hasOnly(['userId', 'playerName', 'avatar', 'score', 'height', 'perfectDrops', 'maxCombo', 'accuracy', 'isAnonymous', 'verifiedAccount', 'updatedAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 32
+        && data.avatar is string && data.avatar.size() <= 16
+        && data.score is number && data.score >= 0
+        && data.height is number && data.height >= 0
+        && data.perfectDrops is number && data.perfectDrops >= 0
+        && data.maxCombo is number && data.maxCombo >= 0
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && data.isAnonymous is bool
+        && data.verifiedAccount is bool;
+    }
+
+    match /leaderboard/{userId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidLeaderboardEntry(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidLeaderboardEntry(incoming())
+        && incoming().userId == existing().userId;
+      allow delete: if false;
+    }
+
+    // Historic Run Logs (Append-only)
+    function isValidRunRecord(data) {
+      return data.keys().hasAll(['userId', 'playerName', 'height', 'score', 'perfectDrops', 'totalDrops', 'maxCombo', 'accuracy'])
+        && data.keys().hasOnly(['userId', 'playerName', 'avatar', 'height', 'score', 'perfectDrops', 'totalDrops', 'maxCombo', 'accuracy', 'isAnonymous', 'timestamp'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 32
+        && data.height is number && data.height >= 0
+        && data.score is number && data.score >= 0
+        && data.perfectDrops is number && data.perfectDrops >= 0
+        && data.totalDrops is number && data.totalDrops >= 0
+        && data.maxCombo is number && data.maxCombo >= 0
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100;
+    }
+
+    match /runs/{runId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidId(runId) && incoming().userId == request.auth.uid && isValidRunRecord(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

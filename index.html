@@ -2,20 +2,79 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Stackforge - 3D Manual Stacking Game</title>
-    <meta name="description" content="Fair-play 3D manual block stacking game featuring precision timing, procedural physics slicing, dynamic aesthetics, player profile, leaderboards, and dashboard statistics." />
-    <meta property="og:title" content="Stackforge - 3D Manual Stacking Game" />
-    <meta property="og:description" content="Fair-play 3D manual block stacking game featuring precision timing, procedural physics slicing, dynamic aesthetics, player profile, leaderboards, and dashboard statistics." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#090d16" />
+    <title>Stackforge 3D – Precision Stacking Game & Live Leaderboard</title>
+    <meta
+      name="description"
+      content="Stack moving 3D blocks with razor-sharp timing! Play Stackforge online with procedural slicing physics, dynamic themes, instant replays, and real-time global Firebase leaderboards."
+    />
+    <meta name="keywords" content="3D block stacking game, stacker 3d, online arcade game, precision timing game, physics slicing game, free browser games, webgl 3d game, threejs game, stackforge" />
+    <meta name="author" content="Stackforge Studio" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+
+    <!-- Canonical URL -->
+    <link rel="canonical" href="https://stackforge.app/" />
+
+    <!-- OpenGraph / Facebook Social Share Cards -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stackforge 3D" />
+    <meta property="og:title" content="Stackforge 3D – Precision Stacking Game & Live Leaderboard" />
+    <meta
+      property="og:description"
+      content="Stack moving 3D blocks with razor-sharp timing! Play Stackforge online with procedural slicing physics, dynamic themes, instant replays, and real-time global Firebase leaderboards."
+    />
+    <meta property="og:url" content="https://stackforge.app/" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter / X Card Metadata -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Stackforge 3D – Precision Stacking Game & Live Leaderboard" />
+    <meta
+      name="twitter:description"
+      content="Stack moving 3D blocks with razor-sharp timing! Play Stackforge online with procedural slicing physics, dynamic themes, instant replays, and real-time global Firebase leaderboards."
+    />
+
+    <!-- Fonts & Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,700&family=JetBrains+Mono:wght@400;600;800&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Schema.org Structured Data (JSON-LD) for VideoGame & WebApplication -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "@id": "https://stackforge.app/#webapp",
+          "name": "Stackforge 3D",
+          "url": "https://stackforge.app",
+          "applicationCategory": "GameApplication",
+          "operatingSystem": "All",
+          "browserRequirements": "Requires WebGL support",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          }
+        },
+        {
+          "@type": "VideoGame",
+          "@id": "https://stackforge.app/#game",
+          "name": "Stackforge 3D Stacker",
+          "description": "Fair-play 3D manual block stacking game featuring precision timing, procedural physics slicing, dynamic themes, player profile, leaderboards, and instant replays.",
+          "genre": ["Arcade", "Physics", "Skill", "Casual"],
+          "playMode": "SinglePlayer",
+          "gamePlatform": ["Web Browser", "Mobile Browser", "Desktop"],
+          "inLanguage": ["en", "hi", "ur"]
+        }
+      ]
+    }
+    </script>
   </head>
-  <body>
+  <body class="bg-slate-950 text-slate-100 antialiased overflow-hidden select-none">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
