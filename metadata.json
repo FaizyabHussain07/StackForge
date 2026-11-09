@@ -1,0 +1,6 @@
+{
+  "name": "Stackforge - 3D Manual Stacking Game",
+  "description": "Fair-play 3D manual block stacking game featuring precision timing, procedural physics slicing, dynamic aesthetics, player profile, leaderboards, and dashboard statistics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
