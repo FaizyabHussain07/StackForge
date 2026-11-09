@@ -192,6 +192,8 @@ export async function saveRunToFirestore(
       maxCombo: run.maxCombo,
       accuracy: run.accuracy,
       isAnonymous: false,
+      theme: run.theme || 'magma',
+      replaySteps: run.replaySteps || [],
       timestamp: new Date().toISOString(),
     });
 
@@ -252,6 +254,8 @@ export async function saveRunToFirestore(
         accuracy: run.accuracy,
         isAnonymous: false,
         verifiedAccount: true,
+        theme: run.theme || 'magma',
+        replaySteps: run.replaySteps || [],
         updatedAt: new Date().toISOString(),
       });
     }
@@ -294,6 +298,8 @@ export function subscribeToLiveLeaderboard(
           isCurrentPlayer: auth.currentUser ? d.userId === auth.currentUser.uid : d.userId === currentUserId,
           isGuest: !!d.isAnonymous,
           verifiedAccount: !!d.verifiedAccount,
+          theme: d.theme || 'magma',
+          replaySteps: Array.isArray(d.replaySteps) ? d.replaySteps : undefined,
         });
       });
 
@@ -345,6 +351,8 @@ export function subscribeToPlayerRuns(
           maxCombo: d.maxCombo || 0,
           accuracy: d.accuracy || 0,
           isGuest: !!d.isAnonymous,
+          theme: d.theme || 'magma',
+          replaySteps: Array.isArray(d.replaySteps) ? d.replaySteps : undefined,
         });
       });
 

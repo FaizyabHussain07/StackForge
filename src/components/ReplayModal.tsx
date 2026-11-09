@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { StackEngine } from '../game/three/StackEngine';
 import { RunRecord, ReplayStep } from '../types/game';
 import { sound } from '../services/audio';
+import { loadRecentRuns } from '../services/storage';
 import {
   X,
   Play,

@@ -56,7 +56,7 @@ service cloud.firestore {
     // Leaderboard Records (keyed by userId)
     function isValidLeaderboardEntry(data) {
       return data.keys().hasAll(['userId', 'playerName', 'avatar', 'score', 'height', 'perfectDrops', 'maxCombo', 'accuracy', 'isAnonymous', 'verifiedAccount'])
-        && data.keys().hasOnly(['userId', 'playerName', 'avatar', 'score', 'height', 'perfectDrops', 'maxCombo', 'accuracy', 'isAnonymous', 'verifiedAccount', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'playerName', 'avatar', 'score', 'height', 'perfectDrops', 'maxCombo', 'accuracy', 'isAnonymous', 'verifiedAccount', 'updatedAt', 'replaySteps', 'theme'])
         && data.userId is string && data.userId == request.auth.uid
         && data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 32
         && data.avatar is string && data.avatar.size() <= 16
@@ -66,7 +66,9 @@ service cloud.firestore {
         && data.maxCombo is number && data.maxCombo >= 0
         && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
         && data.isAnonymous is bool
-        && data.verifiedAccount is bool;
+        && data.verifiedAccount is bool
+        && (!('theme' in data) || (data.theme is string && data.theme.size() <= 32))
+        && (!('replaySteps' in data) || (data.replaySteps is list && data.replaySteps.size() <= 500));
     }
 
     match /leaderboard/{userId} {
@@ -80,7 +82,7 @@ service cloud.firestore {
     // Historic Run Logs (Append-only)
     function isValidRunRecord(data) {
       return data.keys().hasAll(['userId', 'playerName', 'height', 'score', 'perfectDrops', 'totalDrops', 'maxCombo', 'accuracy'])
-        && data.keys().hasOnly(['userId', 'playerName', 'avatar', 'height', 'score', 'perfectDrops', 'totalDrops', 'maxCombo', 'accuracy', 'isAnonymous', 'timestamp'])
+        && data.keys().hasOnly(['userId', 'playerName', 'avatar', 'height', 'score', 'perfectDrops', 'totalDrops', 'maxCombo', 'accuracy', 'isAnonymous', 'timestamp', 'replaySteps', 'theme'])
         && data.userId is string && data.userId == request.auth.uid
         && data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 32
         && data.height is number && data.height >= 0
@@ -88,7 +90,9 @@ service cloud.firestore {
         && data.perfectDrops is number && data.perfectDrops >= 0
         && data.totalDrops is number && data.totalDrops >= 0
         && data.maxCombo is number && data.maxCombo >= 0
-        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100;
+        && data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100
+        && (!('theme' in data) || (data.theme is string && data.theme.size() <= 32))
+        && (!('replaySteps' in data) || (data.replaySteps is list && data.replaySteps.size() <= 500));
     }
 
     match /runs/{runId} {

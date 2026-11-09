@@ -89,6 +89,8 @@ export interface LeaderboardEntry {
   isGuest: boolean;
   verifiedAccount?: boolean;
   runId?: string;
+  replaySteps?: ReplayStep[];
+  theme?: GameTheme;
 }
 
 export interface AudioSettings {

@@ -120,6 +120,14 @@
           "type": "string",
           "format": "date-time",
           "description": "Timestamp when high score was recorded."
+        },
+        "theme": {
+          "type": "string",
+          "description": "Active game visual theme."
+        },
+        "replaySteps": {
+          "type": "array",
+          "description": "Granular real recorded block-by-block replay telemetry."
         }
       },
       "required": ["userId", "playerName", "avatar", "score", "height", "perfectDrops", "maxCombo", "accuracy", "isAnonymous", "verifiedAccount"]
@@ -176,6 +184,14 @@
           "type": "string",
           "format": "date-time",
           "description": "Timestamp when the run was completed."
+        },
+        "theme": {
+          "type": "string",
+          "description": "Arena visual theme of the run."
+        },
+        "replaySteps": {
+          "type": "array",
+          "description": "Authentic telemetry coordinates of every placed block in the run."
         }
       },
       "required": ["userId", "playerName", "height", "score", "perfectDrops", "totalDrops", "maxCombo", "accuracy"]

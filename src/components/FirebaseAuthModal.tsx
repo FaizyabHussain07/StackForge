@@ -4,8 +4,8 @@ import { auth, googleProvider } from '../services/firebase';
 import { signInWithPopup, signOut } from 'firebase/auth';
 import { getOrCreateUserProfile, updateUserProfileInFirestore } from '../services/firestoreService';
 import { sound } from '../services/audio';
-import { saveProfile } from '../services/storage';
-import { ShieldCheck, X, Flame, CheckCircle2, ArrowRight, User, Check } from 'lucide-react';
+import { saveProfile, DEFAULT_AVATARS } from '../services/storage';
+import { ShieldCheck, X, Flame, CheckCircle2, ArrowRight, User, Check, AlertCircle } from 'lucide-react';
 
 interface FirebaseAuthModalProps {
   isOpen: boolean;
@@ -14,6 +14,24 @@ interface FirebaseAuthModalProps {
   onProfileUpdated: (updated: PlayerProfile) => void;
 }
 
+const DISPOSABLE_EMAIL_DOMAINS = [
+  'tempmail.com',
+  '10minutemail.com',
+  'guerrillamail.com',
+  'mailinator.com',
+  'trashmail.com',
+  'temp-mail.org',
+  'yopmail.com',
+  'dispostable.com',
+  'sharklasers.com',
+  'getairmail.com',
+  'fakemailgenerator.com',
+  'mohmal.com',
+  'burnermail.io',
+  'crazymailing.com',
+  'throwawaymail.com',
+];
+
 export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
   isOpen,
   onClose,
@@ -21,33 +39,73 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
   onProfileUpdated,
 }) => {
   const [customName, setCustomName] = useState(profile.displayName);
+  const [customEmail, setCustomEmail] = useState(profile.email || '');
+  const [selectedAvatar, setSelectedAvatar] = useState(profile.avatar || '🔥');
   const [isLoading, setIsLoading] = useState(false);
-  const [nameSavedNotice, setNameSavedNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [successNotice, setSuccessNotice] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleUpdateName = async (e: React.FormEvent) => {
+  const validateEmail = (emailStr: string): string | null => {
+    const trimmed = emailStr.trim().toLowerCase();
+    if (!trimmed) return null; // Email is optional ("یا ای میل چھوڑو، صرف آپ اپنی پروفائل کے نام سے ہی سب کچھ کر سکتے ہو")
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmed)) {
+      return 'Please enter a valid email format (e.g. name@domain.com) or leave blank.';
+    }
+
+    const domain = trimmed.split('@')[1];
+    if (DISPOSABLE_EMAIL_DOMAINS.some((d) => domain.includes(d))) {
+      return 'Temporary/disposable email domains are not allowed. Use a permanent email or leave blank.';
+    }
+
+    return null;
+  };
+
+  const handleCreateOrUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     sound.playClick();
-    const trimmed = customName.trim() || 'ForgeArchitect';
+    setErrorMsg('');
+
+    const trimmedName = customName.trim();
+    if (trimmedName.length < 2) {
+      setErrorMsg('Please enter a username of at least 2 characters.');
+      return;
+    }
+
+    const emailError = validateEmail(customEmail);
+    if (emailError) {
+      setErrorMsg(emailError);
+      return;
+    }
+
+    setIsLoading(true);
+
     const updated: PlayerProfile = {
       ...profile,
-      displayName: trimmed,
+      displayName: trimmedName,
+      avatar: selectedAvatar,
+      email: customEmail.trim() || undefined,
       lastActive: Date.now(),
     };
 
     saveProfile(updated);
     onProfileUpdated(updated);
-    setNameSavedNotice(true);
+    setSuccessNotice(true);
 
     try {
       await updateUserProfileInFirestore(updated);
     } catch (err) {
-      console.warn('Could not sync name to cloud immediately:', err);
+      console.warn('Profile saved locally; cloud sync pending:', err);
+    } finally {
+      setIsLoading(false);
+      setTimeout(() => {
+        setSuccessNotice(false);
+        onClose();
+      }, 1000);
     }
-
-    setTimeout(() => setNameSavedNotice(false), 2000);
   };
 
   const handleGoogleSignIn = async () => {
@@ -76,11 +134,6 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
     }
   };
 
-  const handleGuestSignIn = () => {
-    sound.playClick();
-    onClose();
-  };
-
   const handleSignOut = async () => {
     sound.playClick();
     try {
@@ -92,8 +145,8 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-none animate-in fade-in duration-200">
-      <div className="panel-notched-lg relative max-w-md w-full border-2 border-orange-500 bg-slate-900 p-6 sm:p-8 shadow-hard-amber">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 sm:p-4 backdrop-blur-none animate-in fade-in duration-200 overflow-y-auto">
+      <div className="panel-notched-lg relative max-w-md w-full border-2 border-orange-500 bg-slate-900 p-5 sm:p-7 shadow-hard-amber my-auto">
         {/* Close Button */}
         <button
           data-nav="btn-close-auth-modal"
@@ -112,100 +165,127 @@ export const FirebaseAuthModal: React.FC<FirebaseAuthModalProps> = ({
             <Flame className="h-6 w-6 text-orange-400 fill-orange-400" />
           </div>
           <div>
-            <h2 className="font-display text-2xl font-black text-white text-outline-sm">
-              ARCHITECT VAULT
+            <h2 className="font-display text-xl sm:text-2xl font-black text-white text-outline-sm">
+              ARCHITECT PROFILE & LOGIN
             </h2>
             <p className="font-mono text-xs text-orange-400 uppercase">
-              Cloud Save & Global Sync
+              Instant Account • No Verification Walls
             </p>
           </div>
         </div>
 
-        {/* Live Handle Quick Edit */}
-        <form onSubmit={handleUpdateName} className="mt-5 border border-orange-950 bg-slate-950/80 p-3.5 space-y-2">
-          <div className="flex items-center justify-between">
-            <label className="font-mono text-[11px] font-bold text-amber-300 uppercase">
-              Live Architect Handle
-            </label>
-            {nameSavedNotice && (
-              <span className="flex items-center gap-1 font-mono text-[10px] text-emerald-400 font-bold">
-                <Check className="h-3 w-3" /> Updated Live!
-              </span>
-            )}
+        {/* 1-Click Google Sign-In */}
+        <div className="mt-5">
+          <button
+            data-nav="btn-google-sign-in"
+            onClick={handleGoogleSignIn}
+            disabled={isLoading}
+            className="btn-skew w-full border-2 border-amber-400 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400 py-3 font-display text-sm font-black tracking-wider text-slate-950 shadow-hard-amber hover:opacity-95 uppercase disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            <span>{isLoading ? 'Connecting...' : 'Continue with Google'}</span>
+          </button>
+        </div>
+
+        {/* Divider */}
+        <div className="relative my-5 text-center">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-slate-800" />
           </div>
-          <div className="flex gap-2">
+          <span className="relative bg-slate-900 px-3 font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+            OR CREATE BY USERNAME
+          </span>
+        </div>
+
+        {/* Success toast */}
+        {successNotice && (
+          <div className="mb-4 border border-emerald-400 bg-emerald-950/80 p-2.5 font-mono text-xs text-emerald-300 font-bold flex items-center gap-2">
+            <Check className="h-4 w-4" />
+            <span>Profile Created & Connected to Arena!</span>
+          </div>
+        )}
+
+        {/* Error notification */}
+        {errorMsg && (
+          <div className="mb-4 border border-rose-500 bg-rose-950/80 p-2.5 font-mono text-xs text-rose-300 flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Instant Profile Creation Form */}
+        <form onSubmit={handleCreateOrUpdateProfile} className="space-y-4">
+          <div>
+            <label className="block font-mono text-[11px] font-bold text-amber-300 uppercase mb-1">
+              Architect Username / Handle <span className="text-orange-400">*</span>
+            </label>
             <input
               type="text"
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
               maxLength={24}
-              placeholder="Your architect name"
-              className="flex-1 border border-orange-950 bg-slate-900 px-3 py-1.5 font-display text-sm font-bold text-white focus:border-orange-500 focus:outline-none"
+              placeholder="e.g. Faizyab"
+              className="w-full border-2 border-orange-950 bg-slate-950 px-3 py-2 font-display text-sm font-bold text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+              required
             />
-            <button
-              type="submit"
-              className="btn-skew border border-amber-400 bg-amber-400 px-3 py-1.5 font-display text-xs font-black text-slate-950 uppercase hover:bg-amber-300 shadow-hard"
-            >
-              Save
-            </button>
           </div>
+
+          <div>
+            <label className="block font-mono text-[11px] font-bold text-amber-300 uppercase mb-1">
+              Email Address <span className="text-slate-500 font-normal">(Optional - No temp mail)</span>
+            </label>
+            <input
+              type="email"
+              value={customEmail}
+              onChange={(e) => setCustomEmail(e.target.value)}
+              placeholder="Optional: name@gmail.com"
+              className="w-full border-2 border-orange-950 bg-slate-950 px-3 py-2 font-mono text-xs text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block font-mono text-[11px] font-bold text-amber-300 uppercase mb-1.5">
+              Select Insignia Core
+            </label>
+            <div className="grid grid-cols-5 gap-2">
+              {DEFAULT_AVATARS.map((av) => (
+                <button
+                  key={av}
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    setSelectedAvatar(av);
+                  }}
+                  className={`flex h-10 items-center justify-center border-2 text-xl transition-all ${
+                    selectedAvatar === av
+                      ? 'border-orange-500 bg-orange-600/30 shadow-hard-amber scale-105'
+                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-orange-700/60'
+                  }`}
+                >
+                  {av}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="btn-skew w-full border-2 border-orange-500 bg-slate-800 hover:bg-orange-500 hover:text-slate-950 text-orange-300 py-2.5 font-display text-xs font-bold tracking-wider uppercase transition-all shadow-hard disabled:opacity-50"
+          >
+            {isLoading ? 'Saving...' : 'Create & Enter Arena [Instant]'}
+          </button>
         </form>
 
-        {/* Info Banner */}
-        <div className="mt-4 border border-orange-950/80 bg-slate-950/50 p-3 text-xs font-mono text-orange-200/80 leading-relaxed">
-          Link your Google account to back up tower heights to the global cloud, unlock cross-device synchronization, and secure your Champion badge on the World Leaderboard.
-        </div>
-
-        {errorMsg && (
-          <div className="mt-3 border border-rose-500 bg-rose-950/50 p-2.5 font-mono text-xs text-rose-300">
-            {errorMsg}
-          </div>
-        )}
-
-        {/* Auth status & actions */}
-        {!profile.isGuest ? (
-          <div className="mt-5 space-y-3">
-            <div className="border border-amber-500/50 bg-amber-950/30 p-3 shadow-hard">
-              <div className="flex items-center gap-2 text-amber-300 font-mono text-xs font-bold uppercase">
-                <CheckCircle2 className="h-4 w-4 text-amber-400" />
-                <span>Cloud Account Connected</span>
-              </div>
-              <div className="mt-1.5 font-display text-base font-bold text-white flex items-center gap-2">
-                <span>{profile.avatar}</span>
-                <span>{profile.displayName}</span>
-              </div>
-              <div className="font-mono text-xs text-slate-400">{profile.email}</div>
-            </div>
-
+        {/* Existing account switch */}
+        {!profile.isGuest && (
+          <div className="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center text-xs font-mono">
+            <span className="text-slate-400">Connected: <strong className="text-amber-300">{profile.displayName}</strong></span>
             <button
-              data-nav="btn-switch-to-guest"
               onClick={handleSignOut}
-              className="btn-skew w-full border-2 border-slate-700 bg-slate-800 py-2.5 font-display text-xs font-bold tracking-wider text-slate-300 shadow-hard hover:border-orange-500 hover:text-orange-300 uppercase"
+              className="text-rose-400 hover:underline cursor-pointer"
             >
-              <div>Switch to Cadet Mode</div>
-            </button>
-          </div>
-        ) : (
-          <div className="mt-5 space-y-3">
-            <button
-              data-nav="btn-google-sign-in"
-              onClick={handleGoogleSignIn}
-              disabled={isLoading}
-              className="btn-skew w-full border-2 border-orange-400 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-400 py-3 font-display text-sm font-black tracking-wider text-slate-950 shadow-hard-amber hover:opacity-95 uppercase disabled:opacity-50"
-            >
-              <div className="flex items-center justify-center gap-2">
-                <span>{isLoading ? 'Connecting to Cloud...' : 'Connect Google Cloud Save'}</span>
-                <ArrowRight className="h-4 w-4" />
-              </div>
-            </button>
-
-            <button
-              data-nav="btn-continue-guest"
-              onClick={handleGuestSignIn}
-              disabled={isLoading}
-              className="btn-skew w-full border-2 border-slate-700 bg-slate-800 py-2 font-display text-xs font-bold tracking-wider text-slate-300 shadow-hard hover:border-orange-500 hover:text-orange-300 uppercase disabled:opacity-50"
-            >
-              <div>Play in Cadet Mode (Local Save & Public Board)</div>
+              Sign Out
             </button>
           </div>
         )}

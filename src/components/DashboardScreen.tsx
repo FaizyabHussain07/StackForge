@@ -7,6 +7,7 @@ import {
 } from '../types/game';
 import { subscribeToLiveLeaderboard, subscribeToPlayerRuns } from '../services/firestoreService';
 import { sound } from '../services/audio';
+import { loadRecentRuns } from '../services/storage';
 import {
   Trophy,
   Flame,
@@ -79,6 +80,53 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const rankTier = getRankTier(stats.bestHeight);
   const topThree = leaderboard.slice(0, 3);
   const remaining = leaderboard.slice(3);
+
+  const resolveRunForReplay = (entry: LeaderboardEntry): RunRecord => {
+    if (entry.replaySteps && entry.replaySteps.length > 0) {
+      return {
+        id: entry.id,
+        playerName: entry.playerName,
+        height: entry.height,
+        score: entry.score,
+        perfectDrops: entry.perfectDrops,
+        totalDrops: entry.height,
+        maxCombo: 4,
+        accuracy: 85,
+        theme: entry.theme || 'magma',
+        isGuest: entry.isGuest,
+        replaySteps: entry.replaySteps,
+        timestamp: Date.now(),
+      };
+    }
+
+    if (entry.isCurrentPlayer || entry.playerName === profile.displayName) {
+      const match = playerRuns.find((r) => r.score === entry.score || r.height === entry.height) || stats.lastRun;
+      if (match && match.replaySteps && match.replaySteps.length > 0) {
+        return match;
+      }
+    }
+
+    const localRuns = loadRecentRuns();
+    const localMatch = localRuns.find((r) => r.score === entry.score || r.height === entry.height);
+    if (localMatch && localMatch.replaySteps && localMatch.replaySteps.length > 0) {
+      return localMatch;
+    }
+
+    return {
+      id: entry.id,
+      playerName: entry.playerName,
+      height: entry.height,
+      score: entry.score,
+      perfectDrops: entry.perfectDrops,
+      totalDrops: entry.height,
+      maxCombo: 4,
+      accuracy: 85,
+      theme: entry.theme || 'magma',
+      isGuest: entry.isGuest,
+      timestamp: Date.now(),
+      replaySteps: entry.replaySteps,
+    };
+  };
 
   return (
     <div className="relative min-h-[calc(100vh-61px)] w-full overflow-y-auto bg-slate-950 p-4 sm:p-6 lg:p-8">
@@ -312,20 +360,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                   </div>
                   <button
                     data-nav="btn-watch-winner-replay"
-                    onClick={() =>
-                      onWatchReplay({
-                        id: currentWinner.id,
-                        playerName: currentWinner.playerName,
-                        height: currentWinner.height,
-                        score: currentWinner.score,
-                        perfectDrops: currentWinner.perfectDrops,
-                        totalDrops: currentWinner.height,
-                        maxCombo: 5,
-                        accuracy: 90,
-                        isGuest: currentWinner.isGuest,
-                        timestamp: Date.now(),
-                      })
-                    }
+                    onClick={() => onWatchReplay(resolveRunForReplay(currentWinner))}
                     className="btn-skew border border-amber-400 bg-amber-400/20 hover:bg-amber-400 hover:text-slate-950 text-amber-300 px-3 py-1 font-display text-xs font-bold uppercase flex items-center gap-1 transition-all"
                   >
                     <Tv className="h-3.5 w-3.5" />
@@ -382,20 +417,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       </span>
                       <button
                         data-nav={`btn-podium-replay-${idx}`}
-                        onClick={() =>
-                          onWatchReplay({
-                            id: entry.id,
-                            playerName: entry.playerName,
-                            height: entry.height,
-                            score: entry.score,
-                            perfectDrops: entry.perfectDrops,
-                            totalDrops: entry.height,
-                            maxCombo: 4,
-                            accuracy: 85,
-                            isGuest: entry.isGuest,
-                            timestamp: Date.now(),
-                          })
-                        }
+                        onClick={() => onWatchReplay(resolveRunForReplay(entry))}
                         className="text-xs font-mono text-amber-400 hover:text-white flex items-center gap-1"
                       >
                         <Tv className="h-3 w-3" />
@@ -476,20 +498,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                       <td className="py-3 px-4 text-right">
                         <button
                           data-nav={`btn-table-replay-${entry.rank}`}
-                          onClick={() =>
-                            onWatchReplay({
-                              id: entry.id,
-                              playerName: entry.playerName,
-                              height: entry.height,
-                              score: entry.score,
-                              perfectDrops: entry.perfectDrops,
-                              totalDrops: entry.height,
-                              maxCombo: 3,
-                              accuracy: 80,
-                              isGuest: entry.isGuest,
-                              timestamp: Date.now(),
-                            })
-                          }
+                          onClick={() => onWatchReplay(resolveRunForReplay(entry))}
                           className="font-mono text-xs text-orange-400 hover:text-white"
                         >
                           Watch
